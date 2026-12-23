@@ -160,6 +160,14 @@ export function validateChannelConfig(channel, config, enabled) {
 	throw new BizError('未知的提醒通道');
 }
 
+// D1 报错经过 drizzle 包装后，主 message 是 "Failed query: select ... params: ..."，
+// 真正的 "no such table" 藏在 cause 里；只查 message 会漏掉，两个地方都要查。
+export function isNoSuchTableError(e) {
+	const text = [e?.message, e?.cause?.message, e?.cause]
+		.filter(Boolean).map(String).join(' ');
+	return text.includes('no such table');
+}
+
 // 提醒内容只含发件人、主题和验证码，不含正文和附件，不往第三方推送服务送全文。
 export function buildNotifyContent(email) {
 	const title = email.subject || '新邮件';

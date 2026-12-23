@@ -15,7 +15,8 @@ import {
 	buildNotifyContent,
 	maskConfig,
 	unmaskConfig,
-	parseConfig
+	parseConfig,
+	isNoSuchTableError
 } from './user-notify-channels';
 
 // 个人收件提醒：用户在个人设置页自己配 Bark / ntfy / Telegram / Webhook，
@@ -183,7 +184,7 @@ const userNotifyService = {
 				.where(eq(userNotifyChannel.userId, userId)).all();
 		} catch (e) {
 			// 表还没迁移出来（旧库）时不报错，前端仍能正常显示四个关闭的通道。
-			if (String(e.message || '').includes('no such table')) {
+			if (isNoSuchTableError(e)) {
 				return defaultChannelList();
 			}
 			throw e;
@@ -214,7 +215,7 @@ const userNotifyService = {
 			storedRows = await orm(c).select().from(userNotifyChannel)
 				.where(eq(userNotifyChannel.userId, userId)).all();
 		} catch (e) {
-			if (!String(e.message || '').includes('no such table')) {
+			if (!isNoSuchTableError(e)) {
 				throw e;
 			}
 		}
@@ -268,7 +269,7 @@ const userNotifyService = {
 				.then(rows => rows.find(item => item.channel === channel));
 			storedConfig = parseConfig(row?.config);
 		} catch (e) {
-			if (!String(e.message || '').includes('no such table')) {
+			if (!isNoSuchTableError(e)) {
 				throw e;
 			}
 		}
