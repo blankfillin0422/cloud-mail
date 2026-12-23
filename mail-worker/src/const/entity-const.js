@@ -162,6 +162,7 @@ export const notifyConst = {
 		NTFY: 'ntfy',
 		TELEGRAM: 'telegram',
 		WEBHOOK: 'webhook',
+		NOTIFYME: 'notifyme',
 	}
 }
 

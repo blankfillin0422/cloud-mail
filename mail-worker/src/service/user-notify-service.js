@@ -13,13 +13,14 @@ import {
 	NOTIFY_CHANNELS,
 	validateChannelConfig,
 	buildNotifyContent,
+	buildNotifyMeUrl,
 	maskConfig,
 	unmaskConfig,
 	parseConfig,
 	isNoSuchTableError
 } from './user-notify-channels';
 
-// 个人收件提醒：用户在个人设置页自己配 Bark / ntfy / Telegram / Webhook，
+// 个人收件提醒：用户在个人设置页自己配 Bark / ntfy / Telegram / Webhook / NotifyMe，
 // 收到属于自己的邮件时按他开的通道推送。推送失败只记日志，绝不能影响收信。
 //
 // 与全局转发的区别：全局 Telegram / Webhook 在 setting 表里全站一份、管理员配；
@@ -143,6 +144,21 @@ async function sendWebhook(source, config, email) {
 	await webhookService.sendEmail(source, email, config.url, config.retry, config.secret);
 }
 
+async function sendNotifyMe(config, title, body) {
+	const res = await fetch(buildNotifyMeUrl(config, title, body), {
+		method: 'GET',
+		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+	});
+	if (!res.ok) {
+		throw new Error(`status: ${res.status} response: ${(await res.text()).slice(0, 200)}`);
+	}
+	// 文档约定：返回 JSON 里 isSuccess 为 true 才算成功。
+	const data = await res.json().catch(() => null);
+	if (!data?.isSuccess) {
+		throw new Error(`NotifyMe 返回失败: ${JSON.stringify(data)?.slice(0, 200)}`);
+	}
+}
+
 async function sendOne(source, channel, config, email, setting) {
 	const { title, body } = buildNotifyContent(email);
 	const url = clickUrl(setting);
@@ -161,6 +177,10 @@ async function sendOne(source, channel, config, email, setting) {
 	}
 	if (channel === notifyConst.channel.WEBHOOK) {
 		await sendWebhook(source, config, email);
+		return;
+	}
+	if (channel === notifyConst.channel.NOTIFYME) {
+		await sendNotifyMe(config, title, body);
 		return;
 	}
 	throw new Error('未知的提醒通道');

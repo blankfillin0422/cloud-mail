@@ -11,7 +11,7 @@ import BizError from '../error/biz-error';
 const MASK = '******';
 export const NOTIFY_MASK = MASK;
 
-export const NOTIFY_CHANNELS = ['bark', 'ntfy', 'telegram', 'webhook'];
+export const NOTIFY_CHANNELS = ['bark', 'ntfy', 'telegram', 'webhook', 'notifyme'];
 export const NOTIFY_STATUS = { OPEN: 0, CLOSE: 1 };
 
 // 各通道配置里算密钥的字段：读接口只返回脱敏后的值，前端留空或原样提交都表示“不改”。
@@ -19,7 +19,9 @@ const SECRET_FIELDS = {
 	bark: ['key'],
 	ntfy: ['token'],
 	telegram: [],
-	webhook: ['secret']
+	webhook: ['secret'],
+	// NotifyMe 的 uuid 就是推送凭证，拿到它就能往这个用户推消息，按密钥脱敏。
+	notifyme: ['uuid']
 };
 
 function maskValue(value) {
@@ -139,6 +141,28 @@ export function validateChannelConfig(channel, config, enabled) {
 		return normalized;
 	}
 
+	if (channel === 'notifyme') {
+		// NotifyMe（https://notifyme.521933.xyz/quick_use）：
+		// GET {server}/?uuid=...&title=...&body=...&group=...&bigText=false，
+		// 返回 JSON 里 isSuccess 为 true 表示成功。server 默认为文档里的
+		// https://notifyme-server.wzn556.top，自部署就填自己的地址。
+		const normalized = {
+			server: normalizeServerUrl(raw.server, 'https://notifyme-server.wzn556.top'),
+			uuid: String(raw.uuid || '').trim(),
+			group: String(raw.group || '').trim()
+		};
+		if (!isHttpUrl(normalized.server)) {
+			throw new BizError('NotifyMe 服务器地址不正确');
+		}
+		if (enabled && !/^[A-Za-z0-9_-]{8,64}$/.test(normalized.uuid)) {
+			throw new BizError('NotifyMe UUID 不正确，请在 NotifyMe App 里复制');
+		}
+		if (normalized.group.length > 64) {
+			throw new BizError('NotifyMe 分组名称太长');
+		}
+		return normalized;
+	}
+
 	if (channel === 'webhook') {
 		const retry = Number(raw.retry);
 		const normalized = {
@@ -166,6 +190,18 @@ export function isNoSuchTableError(e) {
 	const text = [e?.message, e?.cause?.message, e?.cause]
 		.filter(Boolean).map(String).join(' ');
 	return text.includes('no such table');
+}
+
+// 拼 NotifyMe 的推送地址：GET 请求，参数放 URL 里，中文由 URLSearchParams 编码。
+export function buildNotifyMeUrl(config, title, body) {
+	const params = new URLSearchParams({
+		uuid: config.uuid,
+		title,
+		body,
+		group: config.group || '',
+		bigText: 'false'
+	});
+	return `${config.server}/?${params.toString()}`;
 }
 
 // 提醒内容只含发件人、主题和验证码，不含正文和附件，不往第三方推送服务送全文。

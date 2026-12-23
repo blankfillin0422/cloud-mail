@@ -91,6 +91,19 @@
       </div>
       <div class="notify-channel">
         <div class="notify-channel-head">
+          <span class="notify-channel-name">NotifyMe</span>
+          <el-switch v-model="notifyChannels.notifyme.status" :active-value="0" :inactive-value="1"/>
+        </div>
+        <div class="notify-channel-desc">{{$t('notifyMeDesc')}}</div>
+        <el-input :placeholder="$t('notifyMeServer')" v-model="notifyChannels.notifyme.config.server"/>
+        <el-input :placeholder="$t('notifyMeUuid')" v-model="notifyChannels.notifyme.config.uuid"/>
+        <el-input :placeholder="$t('notifyMeGroup')" v-model="notifyChannels.notifyme.config.group"/>
+        <div class="notify-channel-actions">
+          <el-button :loading="notifyTesting === 'notifyme'" @click="testNotify('notifyme')">{{$t('notifyTest')}}</el-button>
+        </div>
+      </div>
+      <div class="notify-channel">
+        <div class="notify-channel-head">
           <span class="notify-channel-name">Telegram</span>
           <el-switch v-model="notifyChannels.telegram.status" :active-value="0" :inactive-value="1"/>
         </div>
@@ -168,6 +181,7 @@ const notifyChannels = reactive({
   bark: { status: 1, config: { key: '' } },
   ntfy: { status: 1, config: { server: 'https://ntfy.sh', topic: '', token: '' } },
   telegram: { status: 1, config: { chatId: '' } },
+  notifyme: { status: 1, config: { server: 'https://notifyme-server.wzn556.top', uuid: '', group: '' } },
   webhook: { status: 1, config: { url: '', secret: '', retry: 0 } },
 })
 const notifyLoading = ref(false)
